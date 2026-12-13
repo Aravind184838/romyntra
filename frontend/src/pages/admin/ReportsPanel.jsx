@@ -148,7 +148,7 @@ export default function ReportsPanel() {
                       {r.description && (
                         <p style={{ color:'var(--gray-600)', fontSize:'0.88rem', lineHeight:1.6, marginBottom:14,
                           background:'var(--gray-50)', borderRadius:10, padding:'10px 12px' }}>
-                          "{r.description}"
+                          &ldquo;{r.description}&rdquo;
                         </p>
                       )}
                       {r.status==='pending' && (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Mail, Phone, Lock, Eye, EyeOff, Calendar } from 'lucide-react';
+import { User, Mail, Phone, Lock, Eye, EyeOff, Calendar, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -17,6 +17,9 @@ export default function SignupPage() {
   const [form, setForm] = useState({
     name:'', email:'', phone:'', password:'', confirmPassword:'', dateOfBirth:'', agreeTerms:false,
   });
+  const [locationEnabled, setLocationEnabled] = useState(false);
+  const [locationStatus, setLocationStatus] = useState('idle'); // idle | requesting | granted | denied
+  const [coords, setCoords] = useState(null);
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
   const validateStep = () => {
@@ -53,24 +56,35 @@ export default function SignupPage() {
     if (!validateStep()) return;
     setLoading(true);
     try {
-      const data = await register({
+      const payload = {
         name: form.name,
         email: form.email,
         phone: form.phone.trim(),
         password: form.password,
         dob: form.dateOfBirth,
         gender: 'not-specified',
-      });
+      };
 
-      const devOtp = data?.devOtp;
+      // Include location if granted
+      if (locationEnabled && coords) {
+        payload.location = {
+          coordinates: { lat: coords.lat, lng: coords.lng },
+        };
+      }
+
+      await register(payload);
+
       toast.success('Account created! Verify your phone with OTP.');
       navigate('/verify-otp', {
-        state: { email: form.email, phone: form.phone.trim(), devOtp },
+        state: { email: form.email, phone: form.phone.trim(), isLogin: false },
         replace: true,
       });
     } catch (err) {
-      console.error('Signup Error:', err);
-      toast.error(err.message || 'Signup failed');
+        console.error('Signup Error:', err, err.response || null);
+        const status = err?.response?.status;
+        const bodyMsg = err?.response?.data?.message;
+        const msg = bodyMsg || err.message || 'Network error. Check server or console.';
+        toast.error(msg + (status ? ` (status ${status})` : ''));
     } finally {
       setLoading(false);
     }
@@ -80,7 +94,7 @@ export default function SignupPage() {
   const lStyle = { color:'rgba(255,255,255,0.75)', fontSize:'0.875rem', fontWeight:600 };
 
   return (
-    <div className="page-auth" style={{ justifyContent:'center', padding:'24px 20px', overflowY:'auto' }}>
+    <div className="page-auth" style={{ overflowY:'auto' }}>
       <div style={{ position:'fixed', inset:0, pointerEvents:'none', zIndex:0 }}>
         <div style={{ position:'absolute', top:'-20%', right:'-15%', width:400, height:400, borderRadius:'50%',
           background:'radial-gradient(circle,rgba(244,63,94,0.2) 0%,transparent 70%)', filter:'blur(60px)' }}/>
@@ -191,6 +205,67 @@ export default function SignupPage() {
                     By joining Romyntra you agree to our Terms of Service and Privacy Policy. You confirm you are 18+ and will treat all members with respect.
                   </p>
                 </div>
+
+                {/* Location Permission */}
+                <div style={{background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.12)',
+                  borderRadius:16,padding:'16px 18px',marginBottom:18}}>
+                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}>
+                    <div style={{display:'flex',alignItems:'center',gap:10}}>
+                      <div style={{width:36,height:36,borderRadius:10,
+                        background: locationEnabled ? 'linear-gradient(135deg,#f43f5e,#a855f7)' : 'rgba(255,255,255,0.1)',
+                        display:'flex',alignItems:'center',justifyContent:'center',transition:'all 0.3s'}}>
+                        <MapPin size={18} color="#fff"/>
+                      </div>
+                      <div>
+                        <p style={{color:'#fff',fontSize:'0.9rem',fontWeight:600}}>Enable Location</p>
+                        <p style={{color:'rgba(255,255,255,0.45)',fontSize:'0.75rem'}}>
+                          {locationStatus === 'granted' ? '✅ Location access granted'
+                            : locationStatus === 'denied' ? '❌ Location access denied'
+                            : locationStatus === 'requesting' ? '⏳ Requesting...'
+                            : 'Find people near you'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        if (locationEnabled) {
+                          setLocationEnabled(false);
+                          setLocationStatus('idle');
+                          setCoords(null);
+                          return;
+                        }
+                        setLocationStatus('requesting');
+                        try {
+                          const pos = await new Promise((resolve, reject) => {
+                            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                              enableHighAccuracy: true, timeout: 10000, maximumAge: 0
+                            });
+                          });
+                          setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                          setLocationEnabled(true);
+                          setLocationStatus('granted');
+                          toast.success('Location enabled! 📍');
+                        } catch {
+                          setLocationEnabled(false);
+                          setLocationStatus('denied');
+                          toast('Location access denied. You can enable it later in settings.', { icon: '📍' });
+                        }
+                      }}
+                      style={{
+                        width:48, height:28, borderRadius:14, border:'none', cursor:'pointer',
+                        background: locationEnabled ? 'linear-gradient(135deg,#f43f5e,#a855f7)' : 'rgba(255,255,255,0.2)',
+                        position:'relative', transition:'all 0.3s',
+                      }}>
+                      <div style={{
+                        width:22, height:22, borderRadius:'50%', background:'#fff',
+                        position:'absolute', top:3,
+                        left: locationEnabled ? 23 : 3,
+                        transition:'left 0.3s', boxShadow:'0 1px 4px rgba(0,0,0,0.3)',
+                      }}/>
+                    </button>
+                  </div>
+                </div>
+
                 <label style={{display:'flex',alignItems:'flex-start',gap:12,cursor:'pointer'}}>
                   <input id="signup-terms" type="checkbox" checked={form.agreeTerms}
                     onChange={e=>set('agreeTerms',e.target.checked)}

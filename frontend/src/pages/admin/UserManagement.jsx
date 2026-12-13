@@ -122,7 +122,7 @@ export default function UserManagement() {
                   <img src={avatar(u)} alt="" style={{ width:46, height:46, borderRadius:'50%', objectFit:'cover', flexShrink:0 }}/>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                      <p style={{ fontWeight:700, color:'var(--gray-900)', fontFamily:'Outfit,sans-serif' }}>{u.name}</p>
+                      <p style={{ fontWeight:800, color:'#000', fontFamily:'Outfit,sans-serif' }}>{u.name}</p>
                       {u.isRestricted && <span style={{ background:'#fee2e2', color:'#dc2626', fontSize:'0.68rem',
                         fontWeight:700, padding:'2px 8px', borderRadius:20 }}>RESTRICTED</span>}
                       {!u.isVerified && <span style={{ background:'#fef3c7', color:'#d97706', fontSize:'0.68rem',
@@ -130,7 +130,7 @@ export default function UserManagement() {
                     </div>
                     <p style={{ color:'var(--gray-500)', fontSize:'0.8rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{u.email}</p>
                     <p style={{ color:'var(--gray-400)', fontSize:'0.75rem', marginTop:2 }}>
-                      Joined {new Date(u.createdAt).toLocaleDateString()}
+                      {u.location?.city || 'N/A'} · Joined {new Date(u.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                   <button onClick={()=>setSelected(selected===u._id ? null : u._id)}

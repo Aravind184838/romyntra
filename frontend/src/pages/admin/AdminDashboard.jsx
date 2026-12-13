@@ -79,7 +79,7 @@ export default function AdminDashboard() {
                     {c.icon}
                   </div>
                   <p style={{ fontFamily:'Outfit,sans-serif', fontSize:'1.7rem', fontWeight:800,
-                    color:'var(--gray-900)', marginBottom:4 }}>
+                    color:'#000', marginBottom:4 }}>
                     {c.value ?? '—'}
                   </p>
                   <p style={{ color:'var(--gray-500)', fontSize:'0.78rem', fontWeight:500 }}>{c.label}</p>
@@ -101,8 +101,8 @@ export default function AdminDashboard() {
                       <img src={u.photos?.[0]?.url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name||'?')}&background=f43f5e&color=fff&size=80`}
                         alt="" style={{ width:44, height:44, borderRadius:'50%', objectFit:'cover' }}/>
                       <div style={{ flex:1 }}>
-                        <p style={{ fontWeight:600, color:'var(--gray-900)' }}>{u.name}</p>
-                        <p style={{ fontSize:'0.8rem', color:'var(--gray-400)' }}>{u.email} · {new Date(u.createdAt).toLocaleDateString()}</p>
+                        <p style={{ fontWeight:700, color:'#000', fontFamily:'Outfit,sans-serif' }}>{u.name}</p>
+                        <p style={{ fontSize:'0.8rem', color:'var(--gray-400)' }}>{u.email} · {u.location?.city || 'N/A'} · {new Date(u.createdAt).toLocaleDateString()}</p>
                       </div>
                     </div>
                   ))}

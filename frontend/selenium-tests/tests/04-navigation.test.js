@@ -38,7 +38,7 @@ describe('🧭 Navigation & Routing', function () {
 
   it('unauthenticated access to /#/discover redirects away', async () => {
     // Clear auth token first
-    await driver.get((process.env.BASE_URL || 'http://localhost:5173').replace(/\/$/, '') + '/');
+    await driver.get((process.env.BASE_URL || 'http://127.0.0.1:5173').replace(/\/$/, '') + '/');
     await driver.executeScript("localStorage.removeItem('romyntra_token')");
     await navigateTo(driver, '/discover');
     await driver.sleep(1500);

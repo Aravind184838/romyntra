@@ -1,15 +1,24 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import twilio from 'twilio';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const TWILIO_ACCOUNT_SID  = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_AUTH_TOKEN   = process.env.TWILIO_AUTH_TOKEN;
+const TWILIO_VERIFY_SID   = process.env.TWILIO_VERIFY_SID;   // e.g. VA...
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
-const hasSupabase = !!(SUPABASE_URL && SUPABASE_KEY);
+export const hasTwilio = !!(TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN && TWILIO_VERIFY_SID);
 
-const normalizePhoneE164 = (phone) => {
+let client = null;
+
+const getClient = () => {
+  if (!client && hasTwilio) {
+    client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
+  }
+  return client;
+};
+
+/**
+ * Normalize a phone number to E.164 format (+91XXXXXXXXXX for India).
+ */
+export const normalizePhoneE164 = (phone) => {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, '');
   if (digits.length === 10) return `+91${digits}`;
@@ -17,63 +26,65 @@ const normalizePhoneE164 = (phone) => {
   return null;
 };
 
-const logError = (msg) => {
-  try { fs.appendFileSync(path.join(__dirname, '..', 'server_err.txt'), `[SMS Service] ${msg}\n`); } catch {}
-};
-
-export const sendOtp = async (phone, otp) => {
-  if (!hasSupabase) {
-    logError('Supabase not configured, OTP not sent via SMS');
-    return { success: false, message: 'Supabase not configured' };
+/**
+ * Send OTP via Twilio Verify SMS.
+ * Returns { success: true } or { success: false, message: string }
+ */
+export const sendOtp = async (phone) => {
+  if (!hasTwilio) {
+    console.warn('[SMS] Twilio not configured — skipping SMS OTP');
+    return { success: false, message: 'Twilio not configured' };
   }
+
   const e164 = normalizePhoneE164(phone);
   if (!e164) {
-    logError(`Invalid phone: ${phone}`);
+    console.error(`[SMS] Invalid phone number: ${phone}`);
     return { success: false, message: 'Invalid phone number' };
   }
+
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
-      body: JSON.stringify({ phone: e164 })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      const msg = body.msg || body.error_description || body.error || 'Supabase OTP send failed';
-      logError(msg);
-      return { success: false, message: msg };
-    }
-    return { success: true };
+    const verification = await getClient()
+      .verify.v2.services(TWILIO_VERIFY_SID)
+      .verifications.create({ to: e164, channel: 'sms' });
+
+    console.log(`📱 [Twilio Verify] OTP sent to ${e164} — status: ${verification.status}`);
+    return { success: true, status: verification.status };
   } catch (err) {
-    logError(err.message);
+    console.error(`[SMS] Twilio send error: ${err.message}`);
     return { success: false, message: err.message };
   }
 };
 
+/**
+ * Verify OTP token via Twilio Verify.
+ * Returns { success: true } or { success: false, message: string }
+ */
 export const verifyOtp = async (phone, token) => {
-  if (!hasSupabase) {
-    return { success: false, message: 'Supabase not configured' };
+  if (!hasTwilio) {
+    return { success: false, message: 'Twilio not configured' };
   }
+
   const e164 = normalizePhoneE164(phone);
   if (!e164) {
-    logError(`Invalid phone: ${phone}`);
     return { success: false, message: 'Invalid phone number' };
   }
+
   try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
-      body: JSON.stringify({ phone: e164, token: String(token), type: 'sms' })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      const msg = body.msg || body.error_description || body.error || 'Supabase OTP verify failed';
-      logError(msg);
-      return { success: false, message: msg };
+    const check = await getClient()
+      .verify.v2.services(TWILIO_VERIFY_SID)
+      .verificationChecks.create({ to: e164, code: String(token).trim() });
+
+    if (check.status === 'approved') {
+      console.log(`📱 [Twilio Verify] OTP approved for ${e164}`);
+      return { success: true };
     }
-    return { success: true, data: body };
+
+    console.warn(`📱 [Twilio Verify] OTP rejected for ${e164} — status: ${check.status}`);
+    return { success: false, message: 'Invalid or expired OTP' };
   } catch (err) {
-    logError(err.message);
+    console.error(`[SMS] Twilio verify error: ${err.message}`);
     return { success: false, message: err.message };
   }
 };
+
+export default { sendOtp, verifyOtp, normalizePhoneE164, hasTwilio };

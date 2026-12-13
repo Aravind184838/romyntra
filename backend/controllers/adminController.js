@@ -15,7 +15,7 @@ export const getAnalytics = async (req, res, next) => {
         Match.countDocuments(),
         Message.countDocuments(),
         Report.countDocuments({ status: 'pending' }),
-        User.find({ role: 'user' }).sort({ createdAt: -1 }).limit(5).select('name email createdAt photos'),
+        User.find({ role: 'user' }).sort({ createdAt: -1 }).limit(5).select('name email createdAt photos location'),
         User.countDocuments({ isRestricted: true })
       ]);
 

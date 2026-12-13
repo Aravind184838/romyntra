@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, MessageCircle, ChevronDown, Send, Loader2, Mail, HelpCircle, BookOpen, Shield } from 'lucide-react';
+import { ArrowLeft, MessageCircle, ChevronDown, Send, Loader2, Mail, HelpCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
@@ -91,7 +91,7 @@ export default function HelpSupportPage() {
             <MessageCircle size={18} color="var(--rose-500)"/>
             <h3 style={{ fontFamily:'Outfit,sans-serif', fontWeight:700, color:'var(--gray-800)' }}>Contact Us</h3>
           </div>
-          <p style={{ color:'var(--gray-400)', fontSize:'0.82rem', marginBottom:14 }}>Have a question or issue? Send us a message and we'll help.</p>
+          <p style={{ color:'var(--gray-400)', fontSize:'0.82rem', marginBottom:14 }}>Have a question or issue? Send us a message and we&apos;ll help.</p>
           <input placeholder="Subject" value={contactForm.subject} onChange={e=>setContactForm(p=>({...p,subject:e.target.value}))}
             style={{ width:'100%', padding:'12px', borderRadius:12, border:'2px solid var(--gray-200)', fontFamily:'inherit', fontSize:'0.9rem', outline:'none', marginBottom:10 }}
             onFocus={e=>e.target.style.borderColor='var(--rose-400)'} onBlur={e=>e.target.style.borderColor='var(--gray-200)'}/>

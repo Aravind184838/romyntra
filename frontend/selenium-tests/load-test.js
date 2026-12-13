@@ -28,7 +28,7 @@ const { URL } = require('url');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 const API_URL     = (process.env.LOAD_API_URL     || 'http://localhost:5000/api').replace(/\/$/, '');
-const USERS       = parseInt(process.env.LOAD_USERS        || '100',  10);
+const USERS       = parseInt(process.env.LOAD_USERS        || '350',  10);
 const DURATION_MS = parseInt(process.env.LOAD_DURATION_MS  || '60000', 10);
 const RAMP_MS     = parseInt(process.env.LOAD_RAMP_MS      || '5000',  10);
 

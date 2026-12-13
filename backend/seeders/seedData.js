@@ -142,6 +142,8 @@ const sampleUsers = [
   }
 ];
 
+import { seedDevUsersIfEmpty } from '../utils/seedDevUsers.js';
+
 const seed = async () => {
   try {
     await mongoose.connect(MONGO_URI);
@@ -154,6 +156,10 @@ const seed = async () => {
     // Create users
     const createdUsers = await User.create(sampleUsers);
     console.log(`✅ Created ${createdUsers.length} users`);
+    
+    // Seed remaining users to hit 350 total test users
+    await seedDevUsersIfEmpty();
+    
     console.log('\n📋 Demo credentials:');
     sampleUsers.filter(u => u.role !== 'admin').forEach(u => {
       console.log(`   ${u.name}: ${u.email} / Demo@123`);

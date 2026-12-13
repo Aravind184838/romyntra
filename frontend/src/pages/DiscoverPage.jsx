@@ -1,25 +1,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Heart, Star, Zap, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { X, Heart, Star, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
 import SwipeCard from '../components/SwipeCard';
 import MatchPopup from '../components/MatchPopup';
+import FloatingHearts from '../components/FloatingHearts';
 
-const INTERESTS = ['Hiking','Photography','Cooking','Travel','Music','Art','Reading','Gaming',
-  'Yoga','Dancing','Fitness','Movies','Coffee','Wine','Pets','Foodie','Tech','Fashion'];
+const INTERESTS = ['Hiking', 'Photography', 'Cooking', 'Travel', 'Music', 'Art', 'Reading', 'Gaming',
+  'Yoga', 'Dancing', 'Fitness', 'Movies', 'Coffee', 'Wine', 'Pets', 'Foodie', 'Tech', 'Fashion'];
 
 export default function DiscoverPage() {
   const { user } = useAuth();
   const [profiles, setProfiles] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [match, setMatch]   = useState(null);
+  const [match, setMatch] = useState(null);
   const [loading, setLoading] = useState(true);
   const [swiping, setSwiping] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState({ minAge:'', maxAge:'', interests:[], location:'' });
+  const [filters, setFilters] = useState({ minAge: '', maxAge: '', interests: [], location: '' });
+  const [likeFlash, setLikeFlash] = useState(null); // 'like' | 'pass' | 'super'
 
   const buildQuery = () => {
     const params = new URLSearchParams();
@@ -36,7 +38,7 @@ export default function DiscoverPage() {
       const qs = buildQuery();
       const { data } = await api.get(`/users/discover${qs ? `?${qs}` : ''}`);
       setProfiles(data.users || []);
-    } catch (err) {
+    } catch {
       toast.error('Could not load profiles');
     } finally {
       setLoading(false);
@@ -47,11 +49,11 @@ export default function DiscoverPage() {
 
   const toggleInterest = (it) => setFilters(p => ({
     ...p,
-    interests: p.interests.includes(it) ? p.interests.filter(x=>x!==it) : [...p.interests, it],
+    interests: p.interests.includes(it) ? p.interests.filter(x => x !== it) : [...p.interests, it],
   }));
 
   const resetFilters = () => {
-    setFilters({ minAge:'', maxAge:'', interests:[], location:'' });
+    setFilters({ minAge: '', maxAge: '', interests: [], location: '' });
     setCurrentIdx(0);
   };
 
@@ -60,6 +62,8 @@ export default function DiscoverPage() {
     const profile = profiles[currentIdx];
     if (!profile) return;
     setSwiping(true);
+    setLikeFlash(action);
+    setTimeout(() => setLikeFlash(null), 600);
     try {
       const { data } = await api.post(`/swipe/${action}`, { targetId: profile._id });
       if (data.match) {
@@ -75,72 +79,175 @@ export default function DiscoverPage() {
 
   const visibleProfiles = profiles.slice(currentIdx, currentIdx + 3);
   const done = !loading && currentIdx >= profiles.length;
+  const remaining = profiles.length - currentIdx;
 
   return (
-    <div className="page" style={{ background:'var(--gray-50)', display:'flex', flexDirection:'column' }}>
-      {/* Header */}
-      <div style={{ padding:'20px 24px 8px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-        <div>
-          <h1 style={{ fontFamily:'Outfit,sans-serif', fontSize:'1.6rem', fontWeight:800,
-            background:'var(--gradient-primary)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent' }}>
-            Romyntra
-          </h1>
-          <p style={{ color:'var(--gray-400)', fontSize:'0.8rem', marginTop:1 }}>
-            {loading ? 'Loading...' : done ? 'All caught up!' : `${profiles.length - currentIdx} profiles near you`}
-          </p>
+    <div className="page" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <FloatingHearts />
+
+      {/* Like/Pass flash overlay */}
+      <AnimatePresence>
+        {likeFlash && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            style={{
+              position: 'fixed', inset: 0, zIndex: 50, pointerEvents: 'none',
+              background: likeFlash === 'like'
+                ? 'radial-gradient(ellipse at center, rgba(244,63,94,0.15) 0%, transparent 70%)'
+                : likeFlash === 'super'
+                  ? 'radial-gradient(ellipse at center, rgba(96,165,250,0.15) 0%, transparent 70%)'
+                  : 'radial-gradient(ellipse at center, rgba(100,100,100,0.1) 0%, transparent 70%)',
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Romantic Header */}
+      <div className="romantic-header" style={{ position: 'relative', zIndex: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            {/* Personalized greeting with username */}
+            <p style={{
+              color: 'rgba(255,255,255,0.5)', fontSize: '0.78rem', fontWeight: 500,
+              marginBottom: 2, letterSpacing: '0.5px',
+            }}>
+              Welcome back ✨
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <motion.span
+                animate={{ scale: [1, 1.2, 1] }}
+                transition={{ duration: 2, repeat: Infinity }}
+                style={{ fontSize: 22 }}
+              >💘</motion.span>
+              <h1 style={{
+                fontFamily: 'Outfit, sans-serif', fontSize: '1.6rem', fontWeight: 800,
+                background: 'linear-gradient(135deg, #ff6b8a, #ec4899, #c084fc)',
+                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
+              }}>
+                Hey, {user?.name?.split(' ')[0] || 'Romyntra'}
+              </h1>
+            </div>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.78rem', marginTop: 2 }}>
+              {loading ? '✨ Finding your soulmate...' : done
+                ? '🌹 All caught up for today!'
+                : `💫 ${remaining} romantic ${remaining === 1 ? 'soul' : 'souls'} near you`}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {/* Filter button */}
+            <motion.button
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setShowFilters(p => !p)}
+              style={{
+                background: showFilters
+                  ? 'linear-gradient(135deg, rgba(244,63,94,0.3), rgba(168,85,247,0.3))'
+                  : 'rgba(255,255,255,0.06)',
+                border: `1px solid ${showFilters ? 'rgba(244,63,94,0.5)' : 'rgba(255,255,255,0.1)'}`,
+                borderRadius: 12, width: 40, height: 40,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', backdropFilter: 'blur(12px)',
+              }}
+            >
+              <SlidersHorizontal size={17} color={showFilters ? '#fb7185' : 'rgba(255,255,255,0.5)'} />
+            </motion.button>
+          </div>
         </div>
-        <div style={{ display:'flex', gap:8 }}>
-          <button onClick={()=>setShowFilters(p=>!p)}
-            style={{ background: showFilters ? 'var(--rose-100)' : '#fff', border:'1px solid var(--gray-200)', borderRadius:12,
-              width:40, height:40, display:'flex', alignItems:'center', justifyContent:'center',
-              cursor:'pointer', boxShadow:'var(--shadow-sm)' }}>
-            <SlidersHorizontal size={18} color="var(--rose-500)"/>
-          </button>
-        </div>
+
+        {/* Romantic tagline */}
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          style={{
+            marginTop: 8,
+            fontSize: '0.72rem',
+            color: 'rgba(244,63,94,0.6)',
+            fontStyle: 'italic',
+            letterSpacing: '0.5px',
+          }}
+        >
+          &ldquo;Every love story is beautiful, but yours will be my favourite&rdquo; 🌹
+        </motion.p>
       </div>
 
       {/* Filter panel */}
       <AnimatePresence>
         {showFilters && (
-          <motion.div initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}} exit={{height:0,opacity:0}}
-            style={{ overflow:'hidden', margin:'0 24px' }}>
-            <div style={{ background:'#fff', borderRadius:16, padding:16, boxShadow:'var(--shadow-md)', marginBottom:12 }}>
-              <p style={{ fontSize:'0.85rem', fontWeight:700, color:'var(--gray-700)', marginBottom:10 }}>Age Range</p>
-              <div style={{ display:'flex', gap:10, marginBottom:14 }}>
-                <input type="number" placeholder="Min" min={18} max={99}
-                  value={filters.minAge} onChange={e=>setFilters(p=>({...p,minAge:e.target.value}))}
-                  style={{ flex:1, padding:'8px 10px', borderRadius:10, border:'2px solid var(--gray-200)',
-                    fontSize:'0.85rem', outline:'none', width:'100%', boxSizing:'border-box' }}/>
-                <input type="number" placeholder="Max" min={18} max={99}
-                  value={filters.maxAge} onChange={e=>setFilters(p=>({...p,maxAge:e.target.value}))}
-                  style={{ flex:1, padding:'8px 10px', borderRadius:10, border:'2px solid var(--gray-200)',
-                    fontSize:'0.85rem', outline:'none', width:'100%', boxSizing:'border-box' }}/>
-              </div>
-              <p style={{ fontSize:'0.85rem', fontWeight:700, color:'var(--gray-700)', marginBottom:10 }}>Location</p>
-              <input type="text" placeholder="City name..."
-                value={filters.location} onChange={e=>setFilters(p=>({...p,location:e.target.value}))}
-                style={{ width:'100%', padding:'8px 10px', borderRadius:10, border:'2px solid var(--gray-200)',
-                  fontSize:'0.85rem', outline:'none', marginBottom:14, boxSizing:'border-box' }}/>
-              <p style={{ fontSize:'0.85rem', fontWeight:700, color:'var(--gray-700)', marginBottom:10 }}>Interests</p>
-              <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:14 }}>
-                {INTERESTS.map(it => (
-                  <button key={it} onClick={()=>toggleInterest(it)}
-                    style={{ padding:'5px 12px', borderRadius:999, fontSize:'0.75rem', fontWeight:500, cursor:'pointer',
-                      border:'none', background: filters.interests.includes(it) ? 'var(--gradient-primary)' : 'var(--gray-100)',
-                      color: filters.interests.includes(it) ? '#fff' : 'var(--gray-600)' }}>
-                    {it}
-                  </button>
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            style={{ overflow: 'hidden', zIndex: 9, position: 'relative' }}
+          >
+            <div style={{
+              margin: '0 16px',
+              background: 'rgba(30,0,40,0.9)',
+              backdropFilter: 'blur(20px)',
+              borderRadius: 20,
+              padding: 20,
+              border: '1px solid rgba(244,63,94,0.2)',
+              boxShadow: '0 8px 40px rgba(0,0,0,0.5)',
+              marginBottom: 12,
+            }}>
+              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: 10 }}>
+                🎯 Age Range
+              </p>
+              <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
+                {['minAge', 'maxAge'].map((key, i) => (
+                  <input key={key} type="number" placeholder={i === 0 ? 'Min age' : 'Max age'} min={18} max={99}
+                    value={filters[key]} onChange={e => setFilters(p => ({ ...p, [key]: e.target.value }))}
+                    style={{
+                      flex: 1, padding: '10px 12px', borderRadius: 12,
+                      border: '1.5px solid rgba(244,63,94,0.2)',
+                      background: 'rgba(255,255,255,0.06)', color: '#fff',
+                      fontSize: '0.85rem', outline: 'none',
+                    }}
+                  />
                 ))}
               </div>
-              <div style={{ display:'flex', gap:10 }}>
-                <button onClick={()=>{ resetFilters(); setShowFilters(false); }}
-                  style={{ flex:1, padding:'10px', borderRadius:12, border:'2px solid var(--gray-200)',
-                    background:'#fff', fontWeight:600, color:'var(--gray-600)', cursor:'pointer', fontSize:'0.85rem' }}>
-                  Reset
-                </button>
-                <button onClick={()=>{ setCurrentIdx(0); setShowFilters(false); }}
-                  className="btn btn-primary" style={{ flex:1, fontSize:'0.85rem' }}>
-                  Apply Filters
+              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: 10 }}>
+                📍 Location
+              </p>
+              <input type="text" placeholder="City..."
+                value={filters.location} onChange={e => setFilters(p => ({ ...p, location: e.target.value }))}
+                style={{
+                  width: '100%', padding: '10px 12px', borderRadius: 12,
+                  border: '1.5px solid rgba(244,63,94,0.2)',
+                  background: 'rgba(255,255,255,0.06)', color: '#fff',
+                  fontSize: '0.85rem', outline: 'none', marginBottom: 14, boxSizing: 'border-box',
+                }}
+              />
+              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: 10 }}>
+                💫 Interests
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+                {INTERESTS.map(it => (
+                  <button key={it} onClick={() => toggleInterest(it)}
+                    style={{
+                      padding: '5px 12px', borderRadius: 999, fontSize: '0.75rem', fontWeight: 500,
+                      cursor: 'pointer', border: '1.5px solid',
+                      borderColor: filters.interests.includes(it) ? 'transparent' : 'rgba(244,63,94,0.25)',
+                      background: filters.interests.includes(it) ? 'var(--gradient-primary)' : 'rgba(244,63,94,0.06)',
+                      color: filters.interests.includes(it) ? '#fff' : 'rgba(255,255,255,0.6)',
+                      transition: 'all 0.2s',
+                    }}>{it}</button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button onClick={() => { resetFilters(); setShowFilters(false); }}
+                  style={{
+                    flex: 1, padding: '11px', borderRadius: 12,
+                    border: '1.5px solid rgba(255,255,255,0.15)',
+                    background: 'rgba(255,255,255,0.05)', fontWeight: 600,
+                    color: 'rgba(255,255,255,0.6)', cursor: 'pointer', fontSize: '0.85rem',
+                  }}>Reset</button>
+                <button onClick={() => { setCurrentIdx(0); setShowFilters(false); }}
+                  className="btn btn-primary" style={{ flex: 1, fontSize: '0.85rem' }}>
+                  Apply ✨
                 </button>
               </div>
             </div>
@@ -149,22 +256,42 @@ export default function DiscoverPage() {
       </AnimatePresence>
 
       {/* Card stack */}
-      <div style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center', padding:'12px 24px 0' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 24px 0', position: 'relative', zIndex: 5 }}>
         {loading ? (
-          <div style={{ display:'flex', flexDirection:'column', gap:12, alignItems:'center', paddingTop:80 }}>
-            <div className="spinner" style={{ width:48, height:48, borderTopColor:'var(--rose-500)' }}/>
-            <p style={{ color:'var(--gray-400)' }}>Finding matches near you...</p>
-          </div>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', paddingTop: 80 }}
+          >
+            <motion.div
+              animate={{ scale: [1, 1.2, 1], rotate: [0, 5, -5, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              style={{ fontSize: 56 }}
+            >💘</motion.div>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
+              Finding your perfect match...
+            </p>
+          </motion.div>
         ) : done ? (
-          <motion.div initial={{opacity:0,y:24}} animate={{opacity:1,y:0}}
-            style={{ textAlign:'center', paddingTop:60 }}>
-            <div style={{ fontSize:72, marginBottom:16 }}>🎉</div>
-            <h2 style={{ fontFamily:'Outfit,sans-serif', fontSize:'1.5rem', fontWeight:700,
-              color:'var(--gray-800)', marginBottom:8 }}>You've seen everyone!</h2>
-            <p style={{ color:'var(--gray-500)', marginBottom:24 }}>Check back later for new profiles</p>
-            <button onClick={()=>{ setCurrentIdx(0); loadProfiles(); }}
-              className="btn btn-primary">
-              <RotateCcw size={16}/> Start Over
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{ textAlign: 'center', paddingTop: 60 }}
+          >
+            <motion.div
+              animate={{ scale: [1, 1.15, 1] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              style={{ fontSize: 80, marginBottom: 20 }}
+            >🌹</motion.div>
+            <h2 style={{
+              fontFamily: 'Outfit, sans-serif', fontSize: '1.6rem', fontWeight: 800,
+              color: '#fff', marginBottom: 8,
+            }}>You&apos;ve seen everyone!</h2>
+            <p style={{ color: 'rgba(255,255,255,0.45)', marginBottom: 28, fontStyle: 'italic' }}>
+              &ldquo;Love will find you when you least expect it&rdquo;
+            </p>
+            <button onClick={() => { setCurrentIdx(0); loadProfiles(); }} className="btn btn-primary btn-lg">
+              <RotateCcw size={16} /> See Them Again
             </button>
           </motion.div>
         ) : (
@@ -194,28 +321,57 @@ export default function DiscoverPage() {
 
       {/* Action buttons */}
       {!loading && !done && (
-        <div style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:16,
-          padding:'16px 24px 24px' }}>
-          <button id="btn-pass" className="btn-icon pass lg"
-            onClick={() => handleSwipe('pass')} disabled={swiping}>
-            <X size={26}/>
-          </button>
-          <button id="btn-superlike" className="btn-icon super"
-            onClick={() => handleSwipe('superlike')} disabled={swiping}>
-            <Star size={22}/>
-          </button>
-          <button id="btn-like" className="btn-icon like xl"
-            onClick={() => handleSwipe('like')} disabled={swiping}>
-            <Heart size={30} fill="white"/>
-          </button>
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 20, padding: '16px 24px 28px', position: 'relative', zIndex: 5 }}
+        >
+          {/* Pass */}
+          <motion.button
+            id="btn-pass"
+            className="btn-icon pass lg"
+            onClick={() => handleSwipe('pass')}
+            disabled={swiping}
+            whileTap={{ scale: 0.88, rotate: -10 }}
+            whileHover={{ scale: 1.1 }}
+            style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}
+          >
+            <X size={26} />
+          </motion.button>
+
+          {/* Superlike */}
+          <motion.button
+            id="btn-superlike"
+            className="btn-icon super"
+            onClick={() => handleSwipe('superlike')}
+            disabled={swiping}
+            whileTap={{ scale: 0.88, rotate: 10 }}
+            whileHover={{ scale: 1.1 }}
+          >
+            <Star size={22} />
+          </motion.button>
+
+          {/* Like — main hero button */}
+          <motion.button
+            id="btn-like"
+            className="btn-icon like xl"
+            onClick={() => handleSwipe('like')}
+            disabled={swiping}
+            whileTap={{ scale: 0.88 }}
+            whileHover={{ scale: 1.12 }}
+            style={{ boxShadow: '0 8px 32px rgba(244,63,94,0.6), 0 0 60px rgba(244,63,94,0.2)' }}
+          >
+            <Heart size={32} fill="white" />
+          </motion.button>
+        </motion.div>
       )}
 
-      <Navbar/>
+      <Navbar />
 
       {/* Match popup */}
       <AnimatePresence>
-        {match && <MatchPopup match={match} onClose={() => setMatch(null)}/>}
+        {match && <MatchPopup match={match} onClose={() => setMatch(null)} />}
       </AnimatePresence>
     </div>
   );

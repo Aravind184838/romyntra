@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import Message from '../models/Message.js';
 import Match from '../models/Match.js';
+import { logMessageToExcel } from '../utils/excelLogger.js';
 
 const onlineUsers = new Map();
 
@@ -73,9 +74,21 @@ export const initSocket = (io) => {
 
         await message.populate('sender', 'name photos');
 
+        // Log message to Excel
+        await logMessageToExcel({
+          _id: message._id,
+          match: message.match,
+          sender: message.sender?._id || userId,
+          senderName: message.sender?.name || '',
+          content: message.content,
+          messageType: message.messageType,
+          encrypted: message.encrypted,
+          createdAt: message.createdAt
+        });
+
         await Match.findByIdAndUpdate(matchId, {
           lastMessage: {
-            content: content.substring(0, 50),
+            content: !!encrypted && content.startsWith('{') ? content : content.substring(0, 50),
             sentAt: new Date(),
             sentBy: userId,
             encrypted: !!encrypted

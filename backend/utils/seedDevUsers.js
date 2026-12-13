@@ -502,6 +502,28 @@ const demoUsers = [
 export const seedDevUsersIfEmpty = async () => {
   if (process.env.NODE_ENV === 'production') return;
 
+  // Ensure Admin User exists
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@romyntra.com';
+  const existingAdmin = await User.findOne({ email: adminEmail });
+  if (!existingAdmin) {
+    await User.create({
+      name: 'Admin User',
+      email: adminEmail,
+      password: process.env.ADMIN_PASSWORD || 'Admin@123',
+      dob: new Date('1990-01-01'),
+      age: 35,
+      gender: 'male',
+      role: 'admin',
+      isVerified: true,
+      isProfileComplete: true,
+      location: { city: 'Chennai' }
+    });
+  } else {
+    existingAdmin.password = process.env.ADMIN_PASSWORD || 'Admin@123';
+    existingAdmin.role = 'admin';
+    await existingAdmin.save();
+  }
+
   // Upsert each demo user by email (creates missing ones, updates photos)
   for (const userData of demoUsers) {
     const { email, password, ...rest } = userData;
@@ -515,7 +537,89 @@ export const seedDevUsersIfEmpty = async () => {
     }
   }
 
-  console.log('🌱 Demo users seeded/verified.');
+  // Delete legacy test users with broken photo URLs to re-seed correctly
+  await User.deleteMany({ email: /testuser_.*@romyntra-test.com/ });
+
+  // Check if we have at least 350 users in total
+  const count = await User.countDocuments({ role: 'user' });
+  if (count < 350) {
+    console.log(`🌱 Seeding extra users to meet the 350 test users requirement (current: ${count})...`);
+    const usersNeeded = 350 - count;
+    const extraUsers = [];
+
+    const workingPhotoIds = [
+      '1494790108755-2616b612b977',
+      '1507003211169-0a1dd7228f2d',
+      '1500648767791-00dcc994a43e',
+      '1438761681033-6461ffad8d80',
+      '1472099645785-5658abf4ff4e',
+      '1488426862026-3ee34a7d66df',
+      '1506794778202-cad84cf45f1d',
+      '1534528741775-53994a69daeb',
+      '1489424731084-a5d8b219a5bb',
+      '1492562080023-ab3db95bfbce',
+      '1529626455594-4ff0802cfb7e',
+      '1509967419530-da38b4704bc6',
+      '1504257432389-52343af06ae3',
+      '1485875437342-77b2672c3e6e',
+      '1531746020798-e6953c6e8e04',
+      '1544005313-94ddf0286df2',
+      '1487412947147-5cebf100ffc2',
+      '1517365830460-955ce3ccd263'
+    ];
+
+    const firstNames = ['Amit', 'Sunita', 'Vikram', 'Pooja', 'Rohan', 'Kiran', 'Deepak', 'Anjali', 'Sanjay', 'Kavita', 'Arjun', 'Meera', 'Ravi', 'Divya', 'Rajesh', 'Preeti'];
+    const lastNames = ['Sharma', 'Verma', 'Kumar', 'Singh', 'Gupta', 'Patel', 'Nair', 'Iyer', 'Joshi', 'Reddy', 'Chauhan', 'Mehta', 'Rao', 'Agarwal', 'Sen', 'Das'];
+    const interestsPool = ['Music', 'Travel', 'Reading', 'Hiking', 'Cooking', 'Photography', 'Yoga', 'Fitness', 'Baking', 'Gardening', 'Art', 'Dance', 'Cycling', 'Sports'];
+    const cuisinesPool = ['Italian', 'South Indian', 'Continental', 'Chinese', 'North Indian', 'Mexican', 'Thai', 'Japanese'];
+    const moviesPool = ['Romance', 'Thriller', 'Sci-Fi', 'Comedy', 'Drama', 'Documentary', 'Action', 'Adventure'];
+    const ambiencesPool = ['Cozy', 'Outdoor', 'Rooftop', 'Romantic', 'Candlelight', 'Nature', 'Serene', 'Casual'];
+
+    for (let i = 0; i < usersNeeded; i++) {
+      const idx = i + count;
+      const firstName = firstNames[idx % firstNames.length];
+      const lastName = lastNames[idx % lastNames.length];
+      const name = `${firstName} ${lastName} ${idx}`;
+      const email = `testuser_${idx}@romyntra-test.com`;
+      const phone = `+9199999${String(idx).padStart(5, '0')}`;
+      const gender = idx % 2 === 0 ? 'male' : 'female';
+      const lookingFor = idx % 2 === 0 ? 'female' : 'male';
+      const city = idx % 3 === 0 ? 'Chennai' : (idx % 3 === 1 ? 'Bangalore' : 'Hyderabad');
+      const state = city === 'Chennai' ? 'Tamil Nadu' : (city === 'Bangalore' ? 'Karnataka' : 'Telangana');
+
+      // Random selections
+      const interests = [interestsPool[idx % interestsPool.length], interestsPool[(idx + 3) % interestsPool.length]];
+      const cuisinePreferences = [cuisinesPool[idx % cuisinesPool.length], cuisinesPool[(idx + 2) % cuisinesPool.length]];
+      const movieGenres = [moviesPool[idx % moviesPool.length], moviesPool[(idx + 4) % moviesPool.length]];
+      const ambiencePreferences = [ambiencesPool[idx % ambiencesPool.length], ambiencesPool[(idx + 1) % ambiencesPool.length]];
+
+      extraUsers.push({
+        name,
+        email,
+        phone,
+        password: 'Demo@123',
+        dob: new Date('1998-01-01'),
+        age: 28,
+        gender,
+        lookingFor,
+        bio: `Hi, I am ${name}. I love ${interests.join(' and ')}. Let's connect!`,
+        photos: [{ url: `https://images.unsplash.com/photo-${workingPhotoIds[idx % workingPhotoIds.length]}?w=800`, isPrimary: true }],
+        interests,
+        cuisinePreferences,
+        movieGenres,
+        ambiencePreferences,
+        budgetRange: { min: 1000, max: 3000 },
+        location: { city, state },
+        isVerified: true,
+        isProfileComplete: true
+      });
+    }
+
+    await User.insertMany(extraUsers);
+    console.log(`🌱 Successfully seeded ${usersNeeded} extra test users.`);
+  }
+
+  console.log('🌱 Demo users and test users seeded/verified.');
 };
 
 export default seedDevUsersIfEmpty;

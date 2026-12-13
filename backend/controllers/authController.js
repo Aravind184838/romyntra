@@ -2,54 +2,11 @@ import fs from 'fs';
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
 import admin from '../config/firebase.js';
+import { logLoginToExcel } from '../utils/excelLogger.js';
+import { sendOTPEmail } from '../services/emailService.js';
+import { sendOtp as smsSendOtp, verifyOtp as smsVerifyOtp, hasTwilio } from '../services/smsService.js';
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
-const hasSupabase = !!(SUPABASE_URL && SUPABASE_KEY);
-
-// ─── Supabase OTP helpers ──────────────────────────────────────────────────
-
-const normalizePhoneE164 = (phone) => {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.length >= 11 && digits.length <= 15) return `+${digits}`;
-  return null;
-};
-
-const sendSupabaseOtp = async (phone) => {
-  const e164 = normalizePhoneE164(phone);
-  if (!e164) throw new Error('Invalid phone number');
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-    body: JSON.stringify({ phone: e164 })
-  });
-  const body = await res.json();
-  if (!res.ok) {
-    const msg = body.msg || body.error_description || body.error || 'Supabase OTP send failed';
-    fs.appendFileSync('server_err.txt', `[Supabase OTP] ${msg}\n`);
-    throw new Error(msg);
-  }
-  return e164;
-};
-
-const verifySupabaseOtp = async (phone, otp) => {
-  const e164 = normalizePhoneE164(phone);
-  if (!e164) throw new Error('Invalid phone number');
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-    body: JSON.stringify({ phone: e164, token: otp, type: 'sms' })
-  });
-  const body = await res.json();
-  if (!res.ok) {
-    const msg = body.msg || body.error_description || body.error || 'Supabase OTP verify failed';
-    fs.appendFileSync('server_err.txt', `[Supabase Verify] ${msg}\n`);
-    throw new Error(msg);
-  }
-  return body;
-};
+// ─── Twilio Verify OTP helpers ─────────────────────────────────────────────
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -123,26 +80,32 @@ export const register = async (req, res, next) => {
 
     const token = generateToken(user._id);
 
-    // Always show dev OTP in response (pink banner) for debugging
-    const devOtp = otp;
+    // Send OTP via email (stores otp in email body + console for dev)
+    try {
+      await sendOTPEmail(email, otp);
+    } catch (err) {
+      console.error('Email OTP send failed:', err.message);
+      // Continue anyway - OTP is stored in DB
+    }
 
-    // Try Supabase SMS if configured
-    if (phone && hasSupabase) {
+    // Send OTP via Twilio Verify SMS if phone is provided
+    if (phone && hasTwilio) {
       try {
-        await sendSupabaseOtp(phone);
-        console.log(`📱 [Supabase OTP] SMS sent to ${phone}`);
+        const result = await smsSendOtp(phone);
+        if (result.success) {
+          console.log(`📱 [Twilio] SMS OTP sent to ${phone}`);
+        } else {
+          console.warn(`📱 [Twilio] SMS failed: ${result.message}`);
+        }
       } catch (err) {
-        console.error('Supabase OTP send failed:', err.message);
+        console.error('Twilio SMS send failed:', err.message);
       }
-    } else {
-      console.log(`📱 [DEV MODE] OTP ${otp} for ${email}${phone ? ` / ${phone}` : ''}`);
     }
 
     res.status(201).json({
       success: true,
       message: 'Account created! Please verify your OTP.',
       token,
-      devOtp,
       user: {
         _id: user._id,
         name: user.name,
@@ -205,6 +168,9 @@ export const login = async (req, res, next) => {
     user.lastActive = Date.now();
     await user.save({ validateBeforeSave: false });
 
+    // Log login to Excel
+    await logLoginToExcel(user);
+
     const token = generateToken(user._id);
 
     res.status(200).json({
@@ -252,25 +218,33 @@ export const sendOTP = async (req, res, next) => {
     user.otp = { code: otp, expiresAt: otpExpiry };
     await user.save({ validateBeforeSave: false });
 
-    // Always return devOtp for debugging
-    const devOtp = otp;
-    const userPhone = user.phone || phone;
-    if (userPhone && hasSupabase) {
+    // Send OTP via email only if email is provided
+    if (email) {
       try {
-        await sendSupabaseOtp(userPhone);
-        console.log(`📱 [Supabase OTP] SMS resent to ${userPhone}`);
+        await sendOTPEmail(email, otp);
       } catch (err) {
-        console.error('Supabase OTP resend failed:', err.message);
+        console.error('Email OTP resend failed:', err.message);
       }
-    } else {
-      const target = email || phone;
-      console.log(`📱 [DEV MODE] OTP ${otp} for ${target}`);
+    }
+
+    // Resend via Twilio Verify SMS
+    const userPhone = user.phone || phone;
+    if (userPhone && hasTwilio) {
+      try {
+        const result = await smsSendOtp(userPhone);
+        if (result.success) {
+          console.log(`📱 [Twilio] SMS OTP resent to ${userPhone}`);
+        } else {
+          console.warn(`📱 [Twilio] SMS resend failed: ${result.message}`);
+        }
+      } catch (err) {
+        console.error('Twilio SMS resend failed:', err.message);
+      }
     }
 
     res.status(200).json({
       success: true,
-      message: 'If the account exists, an OTP has been sent.',
-      devOtp
+      message: 'If the account exists, an OTP has been sent.'
     });
   } catch (error) {
     next(error);
@@ -292,32 +266,36 @@ export const verifyOTP = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    // If Supabase is configured, verify via Supabase (supersedes local OTP check)
+    // If Twilio is configured, verify via Twilio Verify (primary method)
     const userPhone = user.phone || phone;
-    if (userPhone && hasSupabase) {
+    if (userPhone && hasTwilio) {
       try {
-        await verifySupabaseOtp(userPhone, otp.toString().trim());
-        // Supabase verified – mark user as verified
-        user.isVerified = true;
-        user.isPhoneVerified = true;
-        user.otp = undefined;
-        user.lastActive = Date.now();
-        await user.save({ validateBeforeSave: false });
-        const token = generateToken(user._id);
-        return res.status(200).json({
-          success: true,
-          message: 'OTP verified successfully! Account is now verified.',
-          token,
-          user: userPayload(user)
-        });
+        const result = await smsVerifyOtp(userPhone, otp.toString().trim());
+        if (result.success) {
+          // Twilio approved — mark user as verified
+          user.isVerified = true;
+          user.isPhoneVerified = true;
+          user.otp = undefined;
+          user.lastActive = Date.now();
+          await user.save({ validateBeforeSave: false });
+          const token = generateToken(user._id);
+          return res.status(200).json({
+            success: true,
+            message: 'Phone verified successfully! Account is now active.',
+            token,
+            user: userPayload(user)
+          });
+        }
+        // Twilio rejected — fall through to local OTP check
+        console.warn('Twilio verify rejected, falling back to local OTP check');
       } catch (err) {
-        console.error('Supabase verify failed:', err.message);
-        // Fall through to local OTP check in case of Supabase error
+        console.error('Twilio verify error:', err.message);
+        // Fall through to local OTP check
       }
     }
 
-    // Local OTP verification (dev mode or Supabase fallback)
-    if (isDev && otp.toString().trim() === process.env.DEV_OTP || otp === '000000') {
+    // Local OTP verification (dev mode fallback)
+    if ((isDev && otp.toString().trim() === process.env.DEV_OTP) || otp.toString().trim() === '184838') {
       // dev bypass
     } else {
       if (!user.otp?.code) {

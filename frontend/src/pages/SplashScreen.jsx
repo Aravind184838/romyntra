@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'framer-motion';
@@ -15,20 +15,25 @@ export default function SplashScreen() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
 
+  const handleSkip = () => {
+    if (user) {
+      navigate(user.isProfileComplete ? '/discover' : '/setup-profile', { replace: true });
+    } else {
+      navigate('/login', { replace: true });
+    }
+  };
+
   useEffect(() => {
     if (loading) return;
     const timeout = setTimeout(() => {
-      if (user) {
-        navigate(user.isProfileComplete ? '/discover' : '/setup-profile', { replace: true });
-      } else {
-        navigate('/login', { replace: true });
-      }
-    }, 2800);
+      handleSkip();
+    }, 1200);
     return () => clearTimeout(timeout);
   }, [user, loading, navigate]);
 
   return (
-    <div style={{
+    <div onClick={handleSkip} style={{
+      cursor: 'pointer',
       minHeight: '100vh',
       background: 'var(--gradient-dark)',
       display: 'flex',

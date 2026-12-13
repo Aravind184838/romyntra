@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, MapPin, Star, Clock, DollarSign, Film, Calendar, Sparkles } from 'lucide-react';
+import { ArrowLeft, MapPin, Star, Clock, DollarSign, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 

@@ -1,0 +1,12 @@
+{
+  "appId": "com.romyntra.app",
+  "appName": "Romyntra",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "path": "C:\\romyntra-android"
+  }
+}

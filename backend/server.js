@@ -32,7 +32,7 @@ const httpServer = createServer(app);
 // ── Socket.IO ────────────────────────────────────────────────────────────────
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.FRONTEND_URL || ['http://localhost:5173', 'http://localhost:5000'],
+    origin: '*',
     methods: ['GET', 'POST']
   }
 });
@@ -43,15 +43,24 @@ setIo(io);
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
-      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-      'img-src': ["'self'", 'data:', 'https://images.unsplash.com', 'https://ui-avatars.com'],
+      'default-src': ["'self'"],
+      'script-src': ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      'img-src': ["'self'", 'data:', 'blob:', 'https:', 'http:'],
+      'connect-src': ["'self'", 'https:', 'http:', 'ws:', 'wss:'],
+      'media-src': ["'self'", 'https:', 'blob:'],
+      'object-src': ["'none'"],
+      'frame-ancestors': ["'self'"],
     },
   },
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
 // ── Middleware ───────────────────────────────────────────────────────────────
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: true,
   credentials: true
 }));
 app.use(express.json({ limit: '1mb' }));

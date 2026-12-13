@@ -143,18 +143,9 @@ export async function generateAndSendAiReply(io, matchId, senderId) {
 
     const aiReply = generateContextReply(incomingMsg || 'hello', otherUser, match.matchScore || 50);
 
-    // Encrypt AI reply with the real user's public key (recipient is the one who last received AI's partner's message)
-    const realUser = match.users.find(u => u._id.toString() !== otherUser._id.toString());
-    let encryptedContent = aiReply;
-    let encrypted = false;
-    if (realUser && realUser.publicKey) {
-      const jwk = typeof realUser.publicKey === 'string' ? JSON.parse(realUser.publicKey) : realUser.publicKey;
-      const enc = rsaEncrypt(aiReply, jwk);
-      if (enc) {
-        encryptedContent = enc;
-        encrypted = true;
-      }
-    }
+    // Send AI reply as plaintext (no server-side encryption needed)
+    const encryptedContent = aiReply;
+    const encrypted = false;
 
     // Typing delay: 1.5-3 seconds
     const typingDelay = 1500 + Math.random() * 1500;

@@ -1,6 +1,7 @@
 import Message from '../models/Message.js';
 import Match from '../models/Match.js';
 import { generateAndSendAiReply } from '../services/aiReply.js';
+import { logMessageToExcel } from '../utils/excelLogger.js';
 
 let _io;
 export const setIo = (ioInstance) => { _io = ioInstance; };
@@ -61,15 +62,29 @@ export const sendMessage = async (req, res, next) => {
     });
 
     // Update last message in match (store preview of encrypted content)
+    const trimmed = content.trim();
+    const isEncrypted = !!req.body.encrypted;
     match.lastMessage = {
-      content: content.trim().substring(0, 50),
+      content: isEncrypted && trimmed.startsWith('{') ? trimmed : trimmed.substring(0, 50),
       sentAt: new Date(),
       sentBy: req.user._id,
-      encrypted: !!req.body.encrypted
+      encrypted: isEncrypted
     };
     await match.save();
 
     const populated = await message.populate('sender', 'name photos');
+
+    // Log message to Excel
+    await logMessageToExcel({
+      _id: populated._id,
+      match: populated.match,
+      sender: populated.sender?._id || req.user._id,
+      senderName: req.user.name,
+      content: populated.content,
+      messageType: populated.messageType,
+      encrypted: populated.encrypted,
+      createdAt: populated.createdAt
+    });
 
     // Trigger AI reply asynchronously (only if enabled for this match)
     if (_io && match.aiEnabled !== false) {

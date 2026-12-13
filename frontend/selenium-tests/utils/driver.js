@@ -15,8 +15,8 @@ const { Builder, By, until } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 
 // ── Configuration ──────────────────────────────────────────────────────────
-const BASE_URL = (process.env.BASE_URL || 'http://localhost:5173').replace(/\/$/, '');
-const API_URL  = (process.env.API_URL  || 'http://localhost:5000/api').replace(/\/$/, '');
+const BASE_URL = (process.env.BASE_URL || 'http://127.0.0.1:5173').replace(/\/$/, '');
+const API_URL  = (process.env.API_URL  || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
 const HEADLESS = process.env.HEADLESS !== 'false'; // headless by default in CI
 const TIMEOUT  = parseInt(process.env.SELENIUM_TIMEOUT || '20000', 10);
 

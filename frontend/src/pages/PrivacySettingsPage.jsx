@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, Globe, Lock, UserCheck, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, Lock, UserCheck, Save, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
 
 export default function PrivacySettingsPage() {
-  const { user, updateUser } = useAuth();
+  const { updateUser } = useAuth();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState({

@@ -8,15 +8,13 @@ export default function OTPVerification() {
   const navigate = useNavigate();
   const location = useLocation();
   const { verifyOtp, sendOtp } = useAuth();
-  const { email, phone, isLogin, devOtp: initDevOtp } = location.state || {};
-  const [devOtp, setDevOtp] = useState(initDevOtp);
+  const { email, phone, isLogin } = location.state || {};
 
   const [otp, setOtp]         = useState(['','','','','','']);
   const [loading, setLoading] = useState(false);
   const [countdown, setCount] = useState(60);
   const [canResend, setCanResend] = useState(false);
   const inputs = useRef([]);
-
   useEffect(() => {
     if (!email && !phone) {
       toast.error('Session expired. Please sign up or log in again.');
@@ -64,7 +62,7 @@ export default function OTPVerification() {
     try {
       const data = await verifyOtp({ email, phone, otp: code });
       toast.success(isLogin ? `Welcome back, ${data.user.name.split(' ')[0]}! 💘` : 'Phone verified! 🎉');
-      navigate(data.user.isProfileComplete ? '/discover' : '/setup-profile', { replace: true });
+      navigate(data.user?.isProfileComplete ? '/discover' : '/setup-profile', { replace: true });
     } catch (err) {
       console.error(err);
       toast.error(err.message || 'Verification failed');
@@ -75,8 +73,8 @@ export default function OTPVerification() {
 
   const resendOTP = async () => {
     try {
-      const data = await sendOtp({ email, phone });
-      if (data?.devOtp) setDevOtp(data.devOtp);
+      await sendOtp({ email, phone });
+      setOtp(['','','','','','']);
       setCount(60);
       setCanResend(false);
       toast.success('OTP resent!');
@@ -103,21 +101,13 @@ export default function OTPVerification() {
         <h1 style={{ fontFamily:'Outfit,sans-serif', fontSize:'1.9rem', fontWeight:800, color:'#fff', marginBottom:8 }}>
           Verify Your Phone
         </h1>
-        {devOtp ? (
-          <div style={{ background:'rgba(244,63,94,0.15)', border:'1px solid rgba(244,63,94,0.3)', borderRadius:12, padding:'10px 16px', marginBottom:24, textAlign:'center' }}>
-            <p style={{ color:'#fb7185', fontSize:'0.85rem', fontWeight:600, margin:0 }}>
-              DEV MODE — Your OTP: <span style={{ fontSize:'1.3rem', letterSpacing:4 }}>{devOtp}</span>
-            </p>
-          </div>
-        ) : (
-          <div style={{ background:'rgba(59,130,246,0.15)', border:'1px solid rgba(59,130,246,0.3)', borderRadius:12, padding:'10px 16px', marginBottom:24, textAlign:'center' }}>
-            <p style={{ color:'#60a5fa', fontSize:'0.85rem', fontWeight:600, margin:0 }}>
-              📱 SMS sent! Check your phone for the 6-digit code
-            </p>
-          </div>
-        )}
+        <div style={{ background:'rgba(59,130,246,0.15)', border:'1px solid rgba(59,130,246,0.3)', borderRadius:12, padding:'10px 16px', marginBottom:24, textAlign:'center' }}>
+          <p style={{ color:'#60a5fa', fontSize:'0.85rem', fontWeight:600, margin:0 }}>
+            📱 Enter the 6-digit code sent to your phone
+          </p>
+        </div>
         <p style={{ color:'rgba(255,255,255,0.5)', marginBottom:36, fontSize:'0.95rem', lineHeight:1.6 }}>
-          Enter the 6-digit code for<br/>
+          Enter the 6-digit code sent to<br/>
           <strong style={{ color:'rgba(255,255,255,0.8)' }}>{displayTarget}</strong>
         </p>
 

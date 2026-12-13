@@ -2,12 +2,17 @@ import Swipe from '../models/Swipe.js';
 import Match from '../models/Match.js';
 import User from '../models/User.js';
 import { scoreCompatibility, generateRecommendations } from '../services/recommendationEngine.js';
+import mongoose from 'mongoose';
 
 // ─── @route POST /api/swipe/like ─────────────────────────────────────────────
 export const likeUser = async (req, res, next) => {
   try {
     const { targetId } = req.body;
     const swiperId = req.user._id;
+
+    if (!targetId || !mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, message: 'Invalid targetId' });
+    }
 
     if (targetId === swiperId.toString()) {
       return res.status(400).json({ success: false, message: 'Cannot swipe on yourself' });
@@ -22,6 +27,12 @@ export const likeUser = async (req, res, next) => {
 
     // Track in user document
     await User.findByIdAndUpdate(swiperId, { $addToSet: { swipedRight: targetId } });
+
+    // Record profile view on the target
+    await User.updateOne(
+      { _id: targetId, 'profileViews.viewedBy': { $ne: swiperId } },
+      { $push: { profileViews: { viewedBy: swiperId, viewedAt: new Date() } } }
+    );
 
     // Check for mutual like
     const mutualSwipe = await Swipe.findOne({ swiper: targetId, swiped: swiperId, action: { $in: ['like', 'superlike'] } });
@@ -67,6 +78,10 @@ export const passUser = async (req, res, next) => {
     const { targetId } = req.body;
     const swiperId = req.user._id;
 
+    if (!targetId || !mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, message: 'Invalid targetId' });
+    }
+
     await Swipe.findOneAndUpdate(
       { swiper: swiperId, swiped: targetId },
       { action: 'pass' },
@@ -74,6 +89,12 @@ export const passUser = async (req, res, next) => {
     );
 
     await User.findByIdAndUpdate(swiperId, { $addToSet: { swipedLeft: targetId } });
+
+    // Record profile view on the target
+    await User.updateOne(
+      { _id: targetId, 'profileViews.viewedBy': { $ne: swiperId } },
+      { $push: { profileViews: { viewedBy: swiperId, viewedAt: new Date() } } }
+    );
 
     res.status(200).json({ success: true, message: 'Passed.' });
   } catch (error) {
@@ -87,6 +108,10 @@ export const superLikeUser = async (req, res, next) => {
     const { targetId } = req.body;
     const swiperId = req.user._id;
 
+    if (!targetId || !mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, message: 'Invalid targetId' });
+    }
+
     await Swipe.findOneAndUpdate(
       { swiper: swiperId, swiped: targetId },
       { action: 'superlike' },
@@ -94,6 +119,12 @@ export const superLikeUser = async (req, res, next) => {
     );
 
     await User.findByIdAndUpdate(swiperId, { $addToSet: { superLiked: targetId } });
+
+    // Record profile view on the target
+    await User.updateOne(
+      { _id: targetId, 'profileViews.viewedBy': { $ne: swiperId } },
+      { $push: { profileViews: { viewedBy: swiperId, viewedAt: new Date() } } }
+    );
 
     // Check for mutual match
     const mutualSwipe = await Swipe.findOne({ swiper: targetId, swiped: swiperId, action: { $in: ['like', 'superlike'] } });
